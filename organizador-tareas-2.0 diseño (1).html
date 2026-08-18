@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitácora — Organizador de tareas</title>
+<style>
+  :root{
+    --ink: #2e1065;
+    --paper: #faf5ff;
+    --paper-2: #f3e8ff;
+    --rail: #1a0533;
+    --brass: #e879f9;
+    --brass-light: #f0abfc;
+    --thread: #2dd4bf;
+    --danger: #f43f5e;
+    --ok: #34d399;
+    --line: rgba(139,92,246,0.14);
+    --shadow: rgba(117,26,255,0.18);
+    --font-display: 'Iowan Old Style','Palatino Linotype', Georgia, serif;
+    --font-body: 'Avenir Next', 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-mono: 'SFMono-Regular', Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    height:100%;
+    background: var(--rail);
+    font-family: var(--font-body);
+    color: var(--ink);
+  }
+  #app{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* HEADER — la cubierta de la bitácora */
+  header{
+    background: linear-gradient(160deg, #7c3aed 0%, #4f46e5 40%, #2563eb 100%);
+    color: #fff;
+    padding: 30px clamp(16px,4vw,48px) 24px;
+    border-bottom: 3px solid #f0abfc;
+  }
+  .eyebrow{
+    font-family: var(--font-mono);
+    font-size:11px;
+    letter-spacing:2px;
+    color: #c4b5fd;
+    opacity:.95;
+    margin-bottom:10px;
+  }
+  .masthead{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px 24px;
+  }
+  .masthead h1{
+    font-family: var(--font-display);
+    font-size: clamp(26px,3.6vw,36px);
+    letter-spacing:.3px;
+    margin:0;
+    font-weight:600;
+    color: #fff;
+  }
+  .masthead h1 span{ color: #f0abfc; font-style:italic; }
+  .dateline{
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:#c4b5fd;
+  }
+  .stats-row{
+    display:flex;
+    align-items:center;
+    gap:22px;
+    margin-top:20px;
+    flex-wrap:wrap;
+  }
+  .stat{
+    font-family: var(--font-mono);
+    font-size:12px;
+    color:#e9d5ff;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .stat b{ color:#fbbf24; font-size:15px; }
+  .progress-track{
+    width:160px; height:6px; border-radius:3px;
+    background: rgba(255,255,255,0.15); overflow:hidden;
+  }
+  .progress-fill{
+    height:100%; background: linear-gradient(90deg, #2dd4bf, #34d399, #fbbf24);
+    transition: width .4s ease;
+  }
+
+  /* FORM — la ficha de nueva tarea */
+  .desk{
+    background: var(--paper);
+    flex:1;
+    padding: clamp(18px,3vw,40px);
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+  }
+  .section-label{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:1.6px;
+    text-transform:uppercase;
+    color:#8b5cf6;
+    margin:0 0 -8px;
+  }
+  form.entry{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:20px 22px;
+    box-shadow: 0 8px 22px -14px var(--shadow), 0 0 0 1px rgba(139,92,246,0.06);
+    display:grid;
+    grid-template-columns: 1.4fr 130px 140px 120px 150px auto;
+    gap:14px;
+    align-items:end;
+  }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:1.2px;
+    text-transform:uppercase;
+    color:#7c3aed;
+  }
+  .field input, .field select{
+    font-family:var(--font-body);
+    font-size:14px;
+    padding:10px 11px;
+    border:2px solid #e9d5ff;
+    border-radius:8px;
+    background:var(--paper);
+    color:var(--ink);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .field input:hover, .field select:hover{ border-color:#c4b5fd; }
+  .field input:focus, .field select:focus{
+    outline:none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 4px rgba(139,92,246,0.18);
+  }
+  button.add-btn{
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    border:none;
+    border-radius:8px;
+    padding:10px 18px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition: background .15s ease, transform .1s ease, box-shadow .15s ease;
+    height:40px;
+    box-shadow: 0 4px 14px -4px rgba(139,92,246,0.45);
+  }
+  button.add-btn:hover{ box-shadow: 0 6px 18px -4px rgba(139,92,246,0.55); transform: translateY(-1px); }
+  button.add-btn:active{ transform: scale(0.97); }
+
+  /* FILTERS */
+  .filters{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .filters .label{
+    font-family:var(--font-mono); font-size:11px; letter-spacing:1px;
+    text-transform:uppercase; color:#7c3aed; margin-right:4px;
+  }
+  .chip{
+    border:2px solid #e9d5ff;
+    background:#fff;
+    padding:6px 14px;
+    border-radius:100px;
+    font-size:12.5px;
+    cursor:pointer;
+    color:var(--ink);
+    transition: all .15s ease;
+  }
+  .chip:hover{ border-color:#a855f7; background:#faf5ff; }
+  .chip.active{
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    border-color: #7c3aed;
+    box-shadow: 0 3px 10px -3px rgba(139,92,246,0.4);
+  }
+
+  /* BOARD */
+  .board{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:20px;
+    flex:1;
+  }
+  .column{
+    background: var(--paper-2);
+    border-radius:12px;
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    min-height:200px;
+    border-top:5px solid var(--col-accent, var(--thread));
+    box-shadow: 0 2px 12px -6px var(--shadow);
+  }
+  .column[data-status="pendiente"]{ --col-accent: #f43f5e; }
+  .column[data-status="progreso"]{ --col-accent: #f59e0b; }
+  .column[data-status="hecho"]{ --col-accent: #10b981; }
+
+  .column-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .column-head h2{
+    font-family:var(--font-display);
+    font-size:17px;
+    margin:0;
+    font-weight:700;
+    color: var(--col-accent);
+  }
+  .count-badge{
+    font-family:var(--font-mono);
+    font-size:11px;
+    background:#fff;
+    border-radius:100px;
+    padding:2px 9px;
+    color:#7c3aed;
+    border:1px solid var(--line);
+    font-weight:600;
+  }
+  .cards{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    min-height:60px;
+  }
+  .card{
+    background:#fff;
+    border-radius:10px;
+    padding:13px 14px 12px;
+    box-shadow: 0 3px 12px -6px var(--shadow);
+    cursor:grab;
+    border-left: 4px solid var(--col-accent);
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    transition: box-shadow .15s ease, transform .15s ease;
+  }
+  .card:hover{
+    box-shadow: 0 12px 24px -10px var(--shadow);
+    transform: translateY(-2px);
+  }
+  .card.dragging{ opacity:.4; }
+  .card-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+  }
+  .card-title{
+    font-size:14.5px;
+    line-height:1.35;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .card.done .card-title{
+    text-decoration: line-through;
+    color:#a78bfa;
+  }
+  .del-btn{
+    background:none;
+    border:none;
+    color:#c4b5fd;
+    cursor:pointer;
+    font-size:15px;
+    line-height:1;
+    padding:0 2px;
+    transition: color .15s ease;
+  }
+  .del-btn:hover{ color:var(--danger); }
+  .card-meta{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .tag{
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:.6px;
+    text-transform:uppercase;
+    padding:2px 7px;
+    border-radius:6px;
+    background:#f3e8ff;
+    color:#7c3aed;
+  }
+  .priority-dot{
+    width:9px; height:9px; border-radius:50%;
+    display:inline-block;
+  }
+  .priority-alta{ background: #f43f5e; box-shadow: 0 0 0 2px rgba(244,63,94,0.25); }
+  .priority-media{ background: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,0.25); }
+  .priority-baja{ background: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,0.25); }
+  .due{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:#7c3aed;
+  }
+  .due.overdue{ color:#f43f5e; font-weight:600; }
+  .due.no-due{ color:#c4b5fd; font-style:italic; }
+  .due-badge{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    font-weight:700;
+    letter-spacing:.3px;
+    padding:2px 8px;
+    border-radius:100px;
+    background:#f3e8ff;
+    color:#7c3aed;
+    white-space:nowrap;
+  }
+  .due-badge.overdue{ background:#ffe4e6; color:#f43f5e; }
+  .due-badge.no-due{ background:transparent; color:#c4b5fd; font-weight:400; font-style:italic; padding-left:0; }
+  .card-actions{
+    display:flex;
+    gap:6px;
+    margin-top:2px;
+  }
+  .move-btn{
+    flex:1;
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    padding:6px 4px;
+    border:1px solid #e9d5ff;
+    background:var(--paper);
+    border-radius:6px;
+    cursor:pointer;
+    color:#7c3aed;
+    transition: all .15s ease;
+  }
+  .move-btn:hover{ background:#f3e8ff; border-color:#a855f7; }
+  .empty-msg{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:#a78bfa;
+    text-align:center;
+    padding:18px 6px;
+    border:2px dashed #e9d5ff;
+    border-radius:8px;
+  }
+
+  .board-tabs{ display:none; }
+
+
+  /* ---- PANTALLA DE ACCESO ---- */
+  #authScreen{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% 0%, #4c1d95 0%, transparent 60%),
+      radial-gradient(circle at 85% 80%, #1e3a8a 0%, transparent 40%),
+      var(--rail);
+    padding:24px;
+  }
+  .auth-shell{
+    width:100%;
+    max-width:780px;
+    display:grid;
+    grid-template-columns: 0.85fr 1fr;
+    border-radius:16px;
+    overflow:hidden;
+    box-shadow: 0 30px 70px -25px rgba(139,92,246,0.45), 0 1px 0 rgba(255,255,255,0.06) inset;
+    border: 1px solid rgba(232,121,249,0.3);
+  }
+  .auth-brand{
+    background: linear-gradient(160deg, #7c3aed 0%, #4f46e5 50%, #2563eb 100%);
+    color: #fff;
+    padding:44px 36px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    position:relative;
+  }
+  .auth-brand::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(180deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 28px);
+    pointer-events:none;
+  }
+  .auth-brand::after{
+    content:"";
+    position:absolute;
+    top:0; left:0;
+    width:100%; height:3px;
+    background: linear-gradient(90deg, transparent, #f0abfc 20%, #fbbf24 50%, #2dd4bf 80%, transparent);
+    opacity:.9;
+  }
+  .auth-mark{
+    width:38px; height:38px;
+    border:2px solid #f0abfc;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-display);
+    font-style:italic;
+    color:#f0abfc;
+    font-size:16px;
+    margin-bottom:16px;
+    position:relative;
+    z-index:1;
+    box-shadow: 0 0 16px rgba(240,171,252,0.3);
+  }
+  .auth-brand .folio{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:2px;
+    color: #c4b5fd;
+    opacity:.95;
+    position:relative; z-index:1;
+  }
+  .auth-brand h1{
+    font-family: var(--font-display);
+    font-size:33px;
+    line-height:1.15;
+    margin:18px 0 4px;
+    font-weight:600;
+    color: #fff;
+    position:relative; z-index:1;
+  }
+  .auth-brand h1 span{ color: #f0abfc; font-style:italic; display:block; }
+  .auth-rule{
+    width:38px; height:3px;
+    background: linear-gradient(90deg, #f0abfc, #2dd4bf);
+    opacity:.9;
+    margin:14px 0 16px;
+    position:relative; z-index:1;
+    border-radius:2px;
+  }
+  .auth-brand p{
+    font-size:13.5px;
+    line-height:1.65;
+    color:#c4b5fd;
+    margin:0;
+    max-width:27ch;
+    position:relative; z-index:1;
+  }
+  .auth-brand .brand-foot{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:.6px;
+    color:#a78bfa;
+    padding-top:20px;
+    margin-top:20px;
+    border-top:1px solid rgba(255,255,255,0.15);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    position:relative; z-index:1;
+  }
+  .auth-brand .brand-foot::before{
+    content:"";
+    width:8px; height:8px;
+    border-radius:50%;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52,211,153,0.5);
+    flex-shrink:0;
+  }
+  .auth-panel{
+    background:
+      repeating-linear-gradient(180deg, rgba(139,92,246,0.03) 0 1px, transparent 1px 27px),
+      var(--paper);
+    padding:40px 38px 32px;
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+  .auth-sub{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:1.6px;
+    text-transform:uppercase;
+    color:#8b5cf6;
+    margin:0 0 22px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .auth-sub::after{
+    content:"";
+    flex:1;
+    height:1px;
+    background: linear-gradient(90deg, #e9d5ff, transparent);
+  }
+  .auth-tabs{
+    display:flex;
+    gap:4px;
+    background: #f3e8ff;
+    border:1px solid #e9d5ff;
+    border-radius:8px;
+    padding:3px;
+    margin-bottom:24px;
+  }
+  .auth-tab{
+    flex:1;
+    background:none;
+    border:none;
+    border-radius:6px;
+    padding:9px 4px;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#8b5cf6;
+    cursor:pointer;
+    transition: color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .auth-tab:hover{ color:var(--ink); }
+  .auth-tab.active{
+    color: #fff;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    font-weight:600;
+    box-shadow: 0 3px 10px -4px rgba(139,92,246,0.4);
+  }
+  .auth-form{ display:none; flex-direction:column; gap:16px; }
+  .auth-form.active{ display:flex; }
+  .auth-form .field label{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:1.2px;
+    text-transform:uppercase;
+    color:#7c3aed;
+  }
+  .auth-form .field input{
+    width:100%;
+    font-family:var(--font-body);
+    font-size:14px;
+    padding:11px 12px;
+    border:2px solid #e9d5ff;
+    border-radius:8px;
+    background:#fff;
+    color:var(--ink);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .auth-form .field input:hover{ border-color:#c4b5fd; }
+  .auth-form .field input:focus{
+    outline:none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 4px rgba(139,92,246,0.15);
+  }
+  .auth-submit{
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    border:none;
+    border-radius:8px;
+    padding:13px 18px;
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    letter-spacing:1.2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    margin-top:4px;
+    transition: background .15s ease, transform .1s ease, box-shadow .15s ease;
+    box-shadow: 0 4px 14px -4px rgba(139,92,246,0.45);
+  }
+  .auth-submit:hover{ box-shadow: 0 6px 18px -4px rgba(139,92,246,0.55); transform: translateY(-1px); }
+  .auth-submit:active{ transform: scale(0.99); }
+  .auth-error{
+    font-family:var(--font-mono);
+    font-size:12px;
+    font-weight:600;
+    color: #f43f5e;
+    min-height:14px;
+  }
+  .auth-error:not(:empty){
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .auth-error:not(:empty)::before{
+    content:"⚠";
+    font-size:11px;
+  }
+  .auth-note{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    line-height:1.65;
+    color:#8b5cf6;
+    margin-top:auto;
+    padding:14px 14px;
+    background: rgba(139,92,246,0.06);
+    border:2px dashed #e9d5ff;
+    border-radius:8px;
+  }
+  .auth-note strong{ color:#7c3aed; }
+  .user-badge{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:#e9d5ff;
+    margin-left:auto;
+  }
+  .user-badge b{ color:#fbbf24; }
+  .logout-btn{
+    background:none;
+    border:1px solid rgba(255,255,255,0.3);
+    color:#c4b5fd;
+    border-radius:6px;
+    padding:5px 11px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition: all .15s ease;
+  }
+  .logout-btn:hover{ background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.4); }
+  .auth-demo-btn{
+    background:#fff;
+    border:2px solid #e9d5ff;
+    color:#7c3aed;
+    border-radius:8px;
+    padding:9px 10px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:.4px;
+    cursor:pointer;
+    margin-top:4px;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .auth-demo-btn:hover{ border-color: #a855f7; color:var(--ink); background:#faf5ff; }
+  #fatalError{
+    display:none;
+    max-width:760px;
+    width:100%;
+    margin:0 auto 16px;
+    background:#ffe4e6;
+    border:1px solid #f43f5e;
+    color:#9f1239;
+    font-family:var(--font-mono);
+    font-size:12px;
+    line-height:1.5;
+    padding:12px 14px;
+    border-radius:8px;
+    white-space:pre-wrap;
+  }
+  .hidden{ display:none !important; }
+
+  /* ---- ONBOARDING: TURNO Y HORARIO ---- */
+  #turnoScreen, #horarioScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% 0%, #4c1d95 0%, transparent 60%),
+      radial-gradient(circle at 85% 80%, #1e3a8a 0%, transparent 40%),
+      var(--rail);
+    padding:24px;
+  }
+  .onboard-shell{
+    width:100%;
+    max-width:520px;
+    background:
+      repeating-linear-gradient(180deg, rgba(139,92,246,0.03) 0 1px, transparent 1px 27px),
+      var(--paper);
+    border-radius:16px;
+    padding:36px 34px 30px;
+    box-shadow: 0 30px 70px -25px rgba(139,92,246,0.35);
+    border: 1px solid rgba(232,121,249,0.25);
+  }
+  .onboard-shell.wide{ max-width:960px; }
+  .onboard-head .folio{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:2px;
+    color:#8b5cf6;
+    margin-bottom:10px;
+  }
+  .onboard-head h1{
+    font-family: var(--font-display);
+    font-size:26px;
+    margin:0 0 8px;
+    font-weight:700;
+    color: var(--ink);
+  }
+  .onboard-head h1 span{ color: #e879f9; font-style:italic; }
+  .onboard-head p{
+    font-size:13.5px;
+    line-height:1.55;
+    color:#7c3aed;
+    margin:0 0 26px;
+  }
+
+  .turno-options{ display:flex; flex-direction:column; gap:14px; }
+  .turno-card{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:6px;
+    background:#fff;
+    border:2px solid #e9d5ff;
+    border-radius:12px;
+    padding:18px 20px;
+    cursor:pointer;
+    text-align:left;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .1s ease, background .15s ease;
+  }
+  .turno-card:hover{
+    border-color: #a855f7;
+    box-shadow: 0 10px 22px -14px rgba(139,92,246,0.3);
+    transform: translateY(-2px);
+    background: #faf5ff;
+  }
+  .turno-name{
+    font-family:var(--font-display);
+    font-size:18px;
+    font-weight:700;
+    color:#7c3aed;
+  }
+  .turno-hours{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.4px;
+    color:#8b5cf6;
+  }
+
+  .horario-form{
+    display:grid;
+    grid-template-columns: 130px 130px auto auto;
+    gap:10px;
+    align-items:end;
+    margin-bottom:10px;
+  }
+  .horario-form .field label{
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#7c3aed;
+  }
+  .horario-form .field input{
+    width:100%;
+    font-family:var(--font-body);
+    font-size:14px;
+    padding:9px 10px;
+    border:2px solid #e9d5ff;
+    border-radius:8px;
+    background:#fff;
+    color:var(--ink);
+  }
+  .horario-form .field input:focus{
+    outline:none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139,92,246,0.15);
+  }
+  .horario-form .add-btn{
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    border:none;
+    border-radius:8px;
+    padding:9px 14px;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:.6px;
+    text-transform:uppercase;
+    cursor:pointer;
+    height:38px;
+    box-shadow: 0 4px 12px -4px rgba(139,92,246,0.4);
+  }
+  .horario-form .add-btn:hover{ box-shadow: 0 6px 16px -4px rgba(139,92,246,0.5); }
+  .horario-form .recreo-btn{
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    color: #fff;
+    border:none;
+    box-shadow: 0 4px 12px -4px rgba(245,158,11,0.4);
+  }
+  .horario-form .recreo-btn:hover{ box-shadow: 0 6px 16px -4px rgba(245,158,11,0.5); }
+  .horario-error{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    font-weight:600;
+    color: #f43f5e;
+    min-height:14px;
+    margin-bottom:8px;
+  }
+
+  .horario-empty{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:#a78bfa;
+    text-align:center;
+    padding:16px 6px;
+    border:2px dashed #e9d5ff;
+    border-radius:8px;
+    margin-bottom:22px;
+  }
+  .horario-empty.hidden{ display:none; }
+  .horario-hint{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:#8b5cf6;
+    margin:0 0 14px;
+    line-height:1.5;
+  }
+
+  /* ---- TABLA SEMANAL DE HORARIO (edición y vista de agenda) ---- */
+  .horario-table-wrap{
+    overflow-x:auto;
+    margin-bottom:22px;
+    border:1px solid #e9d5ff;
+    border-radius:10px;
+    background:#fff;
+  }
+  table.horario-table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:640px;
+  }
+  .horario-table th, .horario-table td{
+    border:1px solid #f3e8ff;
+    padding:8px 9px;
+    text-align:left;
+    vertical-align:middle;
+  }
+  .horario-table thead th{
+    background: linear-gradient(135deg, #7c3aed, #6d28d9);
+    color: #fff;
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    padding:10px 9px;
+    position:sticky;
+    top:0;
+  }
+  .horario-table th.h-col-time{ width:150px; }
+  .horario-table th.h-col-del{ width:36px; }
+  .horario-table tbody tr:nth-child(even){ background: rgba(139,92,246,0.04); }
+  .horario-table tbody tr.recreo-row{ background:#fef3c7; }
+  .horario-table .h-time-cell{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    white-space:nowrap;
+  }
+  .horario-table .h-time-cell input[type="time"]{
+    width:88px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    padding:5px 4px;
+    border:2px solid #e9d5ff;
+    border-radius:6px;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .horario-table .h-time-sep{ color:#a78bfa; font-size:12px; }
+  .horario-table .h-time-static{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:#7c3aed;
+    white-space:nowrap;
+  }
+  .horario-table .h-cell-input{
+    width:100%;
+    min-width:100px;
+    font-family:var(--font-body);
+    font-size:13px;
+    padding:7px 8px;
+    border:1px solid transparent;
+    border-radius:6px;
+    background:transparent;
+    color:var(--ink);
+  }
+  .horario-table .h-cell-input:hover{ border-color:#e9d5ff; background:var(--paper); }
+  .horario-table .h-cell-input:focus{
+    outline:none;
+    border-color:#8b5cf6;
+    background:#fff;
+    box-shadow: 0 0 0 3px rgba(139,92,246,0.15);
+  }
+  .horario-table .h-cell-static{
+    font-size:13px;
+    color:var(--ink);
+  }
+  .horario-table .h-cell-static.h-empty{ color:#d8b4fe; }
+  .horario-table td.recreo-cell{
+    text-align:center;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:1px;
+    color:#d97706;
+  }
+  .horario-table .h-del{
+    background:none;
+    border:none;
+    color:#c4b5fd;
+    cursor:pointer;
+    font-size:14px;
+    padding:2px 4px;
+    transition: color .15s ease;
+  }
+  .horario-table .h-del:hover{ color:#f43f5e; }
+  .horario-table.read-only thead th.today-col{ background: linear-gradient(135deg, #059669, #10b981); }
+  .horario-table.read-only td.today-col{ background:rgba(16,185,129,0.12); font-weight:600; }
+
+  .onboard-actions{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+  }
+  .onboard-actions .auth-submit{
+    margin-top:0;
+    flex:1;
+  }
+  .onboard-actions .auth-submit:disabled{
+    background:#c4b5fd;
+    cursor:not-allowed;
+    box-shadow:none;
+  }
+  .onboard-actions .chip{ flex-shrink:0; }
+
+  /* ---- VISTA: TABLERO / AGENDA ---- */
+  .view-tabs{
+    display:flex;
+    gap:4px;
+    background:#fff;
+    border:2px solid #e9d5ff;
+    border-radius:10px;
+    padding:4px;
+    width:fit-content;
+  }
+  .view-tab{
+    background:none;
+    border:none;
+    border-radius:8px;
+    padding:8px 18px;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#8b5cf6;
+    cursor:pointer;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .view-tab:hover{ color:var(--ink); background:#faf5ff; }
+  .view-tab.active{
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    box-shadow: 0 3px 10px -3px rgba(139,92,246,0.4);
+  }
+
+  .tipo-tag{
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    padding:2px 7px;
+    border-radius:6px;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+  }
+  .tipo-tarea{ background:#f3e8ff; color:#7c3aed; }
+  .tipo-exposicion{ background:#fef3c7; color:#d97706; }
+  .tipo-examen{ background:#ffe4e6; color:#e11d48; }
+
+  .agenda-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .agenda-groups{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:16px;
+  }
+  .agenda-group{
+    background: var(--paper-2);
+    border-radius:12px;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    border-top:4px solid #8b5cf6;
+  }
+  .agenda-group h3{
+    font-family:var(--font-display);
+    font-size:15px;
+    margin:0;
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    color: var(--ink);
+  }
+  .agenda-item{
+    background:#fff;
+    border-radius:8px;
+    padding:10px 12px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    border-left:3px solid #e9d5ff;
+  }
+  .agenda-item.p-alta{ border-left-color: #f43f5e; }
+  .agenda-item.p-media{ border-left-color: #f59e0b; }
+  .agenda-item.p-baja{ border-left-color: #10b981; }
+  .agenda-item .a-title{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .agenda-item .a-meta{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:#8b5cf6;
+  }
+  .status-badge{
+    font-family:var(--font-mono);
+    font-size:9.5px;
+    letter-spacing:.4px;
+    text-transform:uppercase;
+    padding:1px 6px;
+    border-radius:100px;
+    background:#f3e8ff;
+    color:#7c3aed;
+  }
+  .status-badge.st-hecho{ background:#d1fae5; color: #059669; }
+  .status-badge.st-progreso{ background:#fef3c7; color:#d97706; }
+
+  /* ---- ESTILOS RESPONSIVE (deben ir al final para pisar los estilos base) ---- */
+  @media (max-width: 900px){
+    form.entry{ grid-template-columns: 1fr 1fr; }
+    form.entry .add-btn{ grid-column: 1 / -1; }
+    .board{ grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px){
+    #authScreen{ padding:0; align-items:stretch; justify-content:flex-start; }
+    .auth-shell{
+      grid-template-columns: 1fr;
+      max-width:none;
+      min-height:auto;
+      border-radius:0;
+      box-shadow:none;
+    }
+    .auth-brand{
+      padding:14px 16px;
+      flex-direction:row;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .auth-brand > div:first-child{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+    .auth-mark{ display:none; }
+    .auth-rule{ display:none; }
+    .auth-brand .folio{ margin:0; font-size:9.5px; letter-spacing:1.5px; }
+    .auth-brand h1{
+      font-size:17px;
+      margin:0;
+      display:flex;
+      align-items:baseline;
+      gap:5px;
+    }
+    .auth-brand h1 span{ display:inline; font-size:12.5px; }
+    .auth-brand p, .auth-brand .brand-foot{ display:none; }
+    .auth-panel{
+      padding:16px 18px 18px;
+      flex:1;
+    }
+    #fatalError{ border-radius:0; margin:0 0 12px; max-width:none; }
+  }
+  @media (max-width: 680px){
+    .auth-sub{ font-size:10px; margin:0 0 12px; }
+    .auth-tabs{ margin-bottom:14px; }
+    .auth-tab{ padding:9px 4px; font-size:12px; }
+    .auth-form{ gap:10px; }
+    .field{ gap:4px; }
+    .field label{ font-size:10px; }
+    .auth-form input{ font-size:16px; padding:10px 11px; }
+    .auth-submit{ padding:10px 18px; margin-top:2px; }
+    .auth-submit, .auth-demo-btn{ min-height:42px; }
+    .auth-demo-btn{ padding:9px 10px; font-size:11px; margin-top:0; }
+    .auth-note{ font-size:9.5px; line-height:1.45; margin-top:14px; padding:10px 12px; }
+    .auth-sub::after{ display:none; }
+
+    header{ padding:20px 16px 20px; }
+    .masthead{ gap:6px 16px; }
+    .masthead h1{ font-size:22px; }
+    .dateline{ display:none; }
+    .stats-row{ gap:14px 18px; margin-top:14px; }
+    .progress-track{ width:110px; }
+    .user-badge{
+      width:100%;
+      justify-content:space-between;
+      margin-left:0;
+      order:10;
+      padding-top:10px;
+      margin-top:2px;
+      border-top:1px dashed rgba(255,255,255,0.15);
+    }
+    .desk{ padding:16px; gap:20px; }
+    form.entry{ grid-template-columns: 1fr; padding:16px; }
+    form.entry .field, form.entry .add-btn{ grid-column: 1 / -1; }
+    .field input, .field select{ font-size:16px; padding:11px 12px; }
+    button.add-btn{ height:46px; font-size:12.5px; }
+    .filters{ gap:8px; }
+    .chip{ padding:7px 14px; }
+
+    .board-tabs{
+      display:flex;
+      gap:6px;
+      background:#fff;
+      border:2px solid #e9d5ff;
+      border-radius:10px;
+      padding:4px;
+    }
+    .board-tab{
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      background:none;
+      border:none;
+      border-radius:8px;
+      padding:10px 6px;
+      font-family:var(--font-body);
+      font-size:12.5px;
+      font-weight:600;
+      color:#8b5cf6;
+      cursor:pointer;
+    }
+    .board-tab.active{
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #fff;
+      box-shadow: 0 3px 10px -3px rgba(139,92,246,0.4);
+    }
+    .tab-count{
+      font-family:var(--font-mono);
+      font-size:10.5px;
+      background:rgba(139,92,246,0.1);
+      border-radius:100px;
+      padding:1px 6px;
+      color:#7c3aed;
+    }
+    .board-tab.active .tab-count{ background:rgba(255,255,255,0.2); color:#fff; }
+
+    .board{ gap:0; }
+    .column{ display:none; border-top:none; border-radius:12px; }
+    .column.mobile-active{ display:flex; }
+    .column-head{ display:none; }
+
+    .onboard-shell{ padding:24px 20px 22px; }
+    .onboard-head h1{ font-size:21px; }
+    .horario-form{ grid-template-columns: 1fr 1fr; }
+    .horario-form .add-btn{ grid-column: span 1; }
+    .onboard-actions{ flex-direction:column-reverse; align-items:stretch; }
+
+    .agenda-groups{ grid-template-columns: 1fr; }
+    .agenda-head{ flex-wrap:wrap; }
+  }
+</style>
+</head>
+<body>
+
+<div id="authScreen">
+  <div id="fatalError"></div>
+  <div class="auth-shell">
+    <div class="auth-brand">
+      <div>
+        <div class="auth-mark">B</div>
+        <div class="folio">FOL. 01 — ACCESO</div>
+        <h1>Bitácora<span>de tareas</span></h1>
+        <div class="auth-rule"></div>
+        <p>Un tablero simple para anotar lo pendiente, lo que está en marcha y lo que ya quedó resuelto.</p>
+      </div>
+      <div class="brand-foot">SESIÓN LOCAL · SIN SERVIDOR</div>
+    </div>
+
+    <div class="auth-panel">
+      <p class="auth-sub">Accede para ver tu tablero</p>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Iniciar sesión</button>
+        <button class="auth-tab" data-tab="register">Crear cuenta</button>
+      </div>
+
+      <form class="auth-form active" id="loginForm" data-form="login">
+        <div class="field">
+          <label for="loginUser">Usuario</label>
+          <input id="loginUser" type="text" autocomplete="username" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="loginPass">Contraseña</label>
+          <input id="loginPass" type="password" autocomplete="current-password" maxlength="64">
+        </div>
+        <div class="auth-error" id="loginError"></div>
+        <button type="submit" class="auth-submit">Entrar</button>
+        <button type="button" class="auth-demo-btn" id="fillDemoBtn">Usar cuenta demo (demo / demo123)</button>
+      </form>
+
+      <form class="auth-form" id="registerForm" data-form="register">
+        <div class="field">
+          <label for="regUser">Usuario</label>
+          <input id="regUser" type="text" autocomplete="username" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="regPass">Contraseña</label>
+          <input id="regPass" type="password" autocomplete="new-password" maxlength="64">
+        </div>
+        <div class="field">
+          <label for="regPass2">Confirmar contraseña</label>
+          <input id="regPass2" type="password" autocomplete="new-password" maxlength="64">
+        </div>
+        <div class="auth-error" id="registerError"></div>
+        <button type="submit" class="auth-submit">Crear cuenta y entrar</button>
+      </form>
+
+      <p class="auth-note">
+        Demo sin servidor: usuario de prueba <strong>demo</strong> / <strong>demo123</strong>.
+        Las cuentas y tareas viven solo en la memoria de esta pestaña; no hay envío
+        a ningún servidor ni cifrado real, así que evita usar contraseñas reales.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div id="turnoScreen" class="hidden">
+  <div class="onboard-shell">
+    <div class="onboard-head">
+      <div class="folio">FOL. 03 — TURNO</div>
+      <h1>¿En qué turno <span>estudias?</span></h1>
+      <p>Con esta información ubicamos tus clases dentro del horario correcto.</p>
+    </div>
+    <div class="turno-options" id="turnoOptions">
+      <button type="button" class="turno-card" data-turno="manana">
+        <span class="turno-name">Turno mañana</span>
+        <span class="turno-hours">6:45 a. m. – 12:50 p. m.</span>
+      </button>
+      <button type="button" class="turno-card" data-turno="tarde">
+        <span class="turno-name">Turno tarde</span>
+        <span class="turno-hours">1:00 p. m. – 6:35 p. m.</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="horarioScreen" class="hidden">
+  <div class="onboard-shell wide">
+    <div class="onboard-head">
+      <div class="folio" id="horarioFolio">FOL. 04 — HORARIO</div>
+      <h1>Arma tu <span>horario</span></h1>
+      <p id="horarioRange">Turno mañana · 6:45 a. m. – 12:50 p. m.</p>
+    </div>
+
+    <form class="horario-form" id="horarioForm">
+      <div class="field">
+        <label for="areaInicioInput">Inicio</label>
+        <input id="areaInicioInput" type="time">
+      </div>
+      <div class="field">
+        <label for="areaFinInput">Fin</label>
+        <input id="areaFinInput" type="time">
+      </div>
+      <button type="submit" class="add-btn">+ Fila de clase</button>
+      <button type="button" class="add-btn recreo-btn" id="addRecreoBtn">+ Fila de recreo</button>
+    </form>
+    <div class="horario-error" id="horarioError"></div>
+    <p class="horario-hint">Escribe la hora de inicio: el fin se calcula solo (bloques de 45 min), puedes ajustarlo si lo necesitas. Luego pulsa "+ Fila de clase" o "+ Fila de recreo" y escribe el curso en la celda de cada día.</p>
+
+    <div class="horario-table-wrap">
+      <table class="horario-table" id="horarioTable">
+        <thead>
+          <tr>
+            <th class="h-col-time">Hora</th>
+            <th>Lunes</th>
+            <th>Martes</th>
+            <th>Miércoles</th>
+            <th>Jueves</th>
+            <th>Viernes</th>
+            <th class="h-col-del"></th>
+          </tr>
+        </thead>
+        <tbody id="horarioTbody"></tbody>
+      </table>
+      <div class="horario-empty hidden" id="horarioEmptyMsg">Aún no agregaste ninguna franja horaria. Añade al menos una para continuar.</div>
+    </div>
+
+    <div class="onboard-actions">
+      <button type="button" class="chip" id="backTurnoBtn">← Cambiar turno</button>
+      <button type="button" class="auth-submit" id="continueBoardBtn" disabled>Continuar al tablero</button>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="eyebrow">FOL. 02 — TABLERO</div>
+    <div class="masthead">
+      <h1>Bitácora <span>de tareas</span></h1>
+      <div class="dateline" id="dateline"></div>
+    </div>
+    <div class="stats-row">
+      <div class="stat">Total <b id="statTotal">0</b></div>
+      <div class="stat">Hechas <b id="statDone">0</b></div>
+      <div class="stat">Pendientes <b id="statPending">0</b></div>
+      <div class="stat">
+        Avance
+        <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+      <div class="user-badge">
+        <span>Sesión de <b id="currentUserLabel"></b></span>
+        <button class="logout-btn" id="logoutBtn">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="desk">
+    <div class="view-tabs" id="viewTabs">
+      <button class="view-tab active" data-view="tablero">Tablero</button>
+      <button class="view-tab" data-view="agenda">Agenda</button>
+    </div>
+
+    <div id="boardView">
+      <p class="section-label">Nueva actividad</p>
+      <form class="entry" id="entryForm">
+        <div class="field">
+          <label for="titleInput">Actividad</label>
+          <input id="titleInput" type="text" placeholder="¿Qué hay que hacer?" required maxlength="120">
+        </div>
+        <div class="field">
+          <label for="tipoInput">Tipo</label>
+          <select id="tipoInput">
+            <option value="tarea" selected>Tarea</option>
+            <option value="exposicion">Exposición</option>
+            <option value="examen">Examen</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="categoryInput">Área</label>
+          <select id="categoryInput">
+            <option value="General">General</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="priorityInput">Prioridad</label>
+          <select id="priorityInput">
+            <option value="media" selected>Media</option>
+            <option value="alta">Alta</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="dueInput">Vencimiento</label>
+          <input id="dueInput" type="date">
+        </div>
+        <button type="submit" class="add-btn">+ Añadir</button>
+      </form>
+
+      <div class="filters" id="filters">
+        <span class="label">Filtrar por área:</span>
+        <button class="chip active" data-cat="todas">Todas</button>
+      </div>
+
+      <div class="board-tabs" id="boardTabs">
+        <button class="board-tab active" data-status="pendiente">Por hacer <span class="tab-count" id="tabCountPendiente">0</span></button>
+        <button class="board-tab" data-status="progreso">En marcha <span class="tab-count" id="tabCountProgreso">0</span></button>
+        <button class="board-tab" data-status="hecho">Hecho <span class="tab-count" id="tabCountHecho">0</span></button>
+      </div>
+
+      <div class="board" id="board">
+        <div class="column mobile-active" data-status="pendiente">
+          <div class="column-head">
+            <h2>Por hacer</h2>
+            <span class="count-badge" id="countPendiente">0</span>
+          </div>
+          <div class="cards" id="cardsPendiente"></div>
+        </div>
+        <div class="column" data-status="progreso">
+          <div class="column-head">
+            <h2>En marcha</h2>
+            <span class="count-badge" id="countProgreso">0</span>
+          </div>
+          <div class="cards" id="cardsProgreso"></div>
+        </div>
+        <div class="column" data-status="hecho">
+          <div class="column-head">
+            <h2>Hecho</h2>
+            <span class="count-badge" id="countHecho">0</span>
+          </div>
+          <div class="cards" id="cardsHecho"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="agendaView" class="hidden">
+      <div class="agenda-head">
+        <p class="section-label">Mi horario — <span id="agendaTurnoLabel"></span></p>
+        <button type="button" class="chip" id="editHorarioBtn">Editar horario</button>
+      </div>
+      <div class="horario-table-wrap agenda-schedule" id="agendaSchedule"></div>
+
+      <p class="section-label" style="margin-top:22px;">Actividades por tipo, ordenadas por prioridad</p>
+      <div class="agenda-groups" id="agendaGroups"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.addEventListener('error', function(e){
+  const banner = document.getElementById('fatalError');
+  if(!banner) return;
+  banner.style.display = 'block';
+  banner.textContent = 'Ocurrió un error inesperado: ' + (e.message || e) +
+    '\nPor favor copia este texto y compártelo para poder corregirlo.';
+});
+
+(function(){
+  // ---- Usuarios y sesión (persistidos en este navegador con localStorage) ----
+  // Las claves de "users" están normalizadas (sin espacios, en minúsculas)
+  // para que "Demo", "demo " y "demo" se traten como la misma cuenta.
+  function normalizeUser(u){ return (u || "").trim().toLowerCase(); }
+
+  const STORAGE_KEY = "bitacora_users_v1";
+
+  function loadUsers(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed && typeof parsed === "object") return parsed;
+      }
+    }catch(err){
+      console.warn("No se pudo leer el almacenamiento local:", err);
+    }
+    return {
+      demo: {
+        password: "demo123",
+        tasks: [],
+        turno: "tarde",
+        horario: [
+          { id:"h1", inicio:"13:00", fin:"13:45", tipo:"clase", dias:{ lunes:"Comunicación", martes:"CyT",  miercoles:"Tutoría", jueves:"Arte", viernes:"DPCC" } },
+          { id:"h2", inicio:"13:45", fin:"14:30", tipo:"clase", dias:{ lunes:"Comunicación", martes:"CyT",  miercoles:"Tutoría", jueves:"Arte", viernes:"DPCC" } },
+          { id:"h3", inicio:"14:30", fin:"15:15", tipo:"clase", dias:{ lunes:"Inglés",       martes:"EPT",  miercoles:"Inglés",  jueves:"Ed. Física", viernes:"Matemática" } },
+          { id:"h4", inicio:"15:15", fin:"16:00", tipo:"clase", dias:{ lunes:"Matemática",   martes:"EPT",  miercoles:"Inglés",  jueves:"Ed. Física", viernes:"Arte" } },
+          { id:"h5", inicio:"16:00", fin:"16:20", tipo:"recreo" },
+          { id:"h6", inicio:"16:20", fin:"17:05", tipo:"clase", dias:{ lunes:"Matemática",   martes:"Matemática", miercoles:"Comunicación", jueves:"CyT", viernes:"Comunicación" } },
+          { id:"h7", inicio:"17:05", fin:"17:50", tipo:"clase", dias:{ lunes:"CCSS",         martes:"Matemática", miercoles:"Comunicación", jueves:"CyT", viernes:"Religión" } },
+          { id:"h8", inicio:"17:50", fin:"18:35", tipo:"clase", dias:{ lunes:"CCSS",         martes:"DPCC",       miercoles:"CCSS",         jueves:"CyT", viernes:"Religión" } }
+        ]
+      }
+    };
+  }
+
+  function saveUsers(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+    }catch(err){
+      console.warn("No se pudo guardar en el almacenamiento local:", err);
+    }
+  }
+
+  const TURNOS = {
+    manana: { label: "Turno mañana", rango: "6:45 a. m. – 12:50 p. m." },
+    tarde:  { label: "Turno tarde",  rango: "1:00 p. m. – 6:35 p. m." }
+  };
+  const DIAS = [
+    { key: "lunes",      label: "Lunes" },
+    { key: "martes",     label: "Martes" },
+    { key: "miercoles",  label: "Miércoles" },
+    { key: "jueves",     label: "Jueves" },
+    { key: "viernes",    label: "Viernes" }
+  ];
+  // getDay(): 0=domingo ... 6=sábado
+  const DIA_INDEX_A_KEY = { 1: "lunes", 2: "martes", 3: "miercoles", 4: "jueves", 5: "viernes" };
+  const priorityRank = { alta: 0, media: 1, baja: 2 };
+
+  const users = loadUsers();
+  let currentUser = null;
+  let tasks = [];
+  let activeCategory = "todas";
+  let draggedId = null;
+  let mobileTab = "pendiente";
+  let draftHorario = [];
+  let horarioReturnTo = "board";
+
+  function cryptoId(){ return Math.random().toString(36).slice(2,10); }
+  function todayPlus(days){
+    const d = new Date();
+    d.setDate(d.getDate()+days);
+    return d.toISOString().slice(0,10);
+  }
+  function fmtDate(iso){
+    if(!iso) return "";
+    const [y,m,dd] = iso.split("-");
+    const meses = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+    return `${Number(dd)} ${meses[Number(m)-1]}`;
+  }
+  function isOverdue(iso, status){
+    if(!iso || status==="hecho") return false;
+    return iso < new Date().toISOString().slice(0,10);
+  }
+  function fmtTime(hhmm){
+    if(!hhmm) return "";
+    const [h,m] = hhmm.split(":").map(Number);
+    const period = h < 12 ? "a. m." : "p. m.";
+    let h12 = h % 12; if(h12===0) h12 = 12;
+    return `${h12}:${String(m).padStart(2,'0')} ${period}`;
+  }
+  function sortByPriority(list){
+    return [...list].sort((a,b)=>{
+      const pr = priorityRank[a.priority] - priorityRank[b.priority];
+      if(pr !== 0) return pr;
+      if(!a.due && !b.due) return 0;
+      if(!a.due) return 1;
+      if(!b.due) return -1;
+      return a.due.localeCompare(b.due);
+    });
+  }
+
+  const dateline = document.getElementById('dateline');
+  dateline.textContent = new Date().toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+
+  // ---- Pantalla de acceso ----
+  const authScreen = document.getElementById('authScreen');
+  const appRoot = document.getElementById('app');
+  const turnoScreen = document.getElementById('turnoScreen');
+  const horarioScreen = document.getElementById('horarioScreen');
+  const authTabs = document.querySelectorAll('.auth-tab');
+  const authForms = document.querySelectorAll('.auth-form');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const loginError = document.getElementById('loginError');
+  const registerError = document.getElementById('registerError');
+  const currentUserLabel = document.getElementById('currentUserLabel');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const fillDemoBtn = document.getElementById('fillDemoBtn');
+
+  fillDemoBtn.addEventListener('click', function(){
+    document.getElementById('loginUser').value = 'demo';
+    document.getElementById('loginPass').value = 'demo123';
+    loginError.textContent = "";
+  });
+
+  authTabs.forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      authTabs.forEach(t=>t.classList.remove('active'));
+      authForms.forEach(f=>f.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelector(`.auth-form[data-form="${tab.dataset.tab}"]`).classList.add('active');
+      loginError.textContent = "";
+      registerError.textContent = "";
+    });
+  });
+
+  loginForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    const username = normalizeUser(document.getElementById('loginUser').value);
+    const password = document.getElementById('loginPass').value;
+    if(!username || !password){
+      loginError.textContent = "Escribe usuario y contraseña.";
+      return;
+    }
+    const account = users[username];
+    if(!account || account.password !== password){
+      loginError.textContent = "Usuario o contraseña incorrectos.";
+      return;
+    }
+    loginError.textContent = "";
+    enterApp(username);
+    loginForm.reset();
+  });
+
+  registerForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    const username = normalizeUser(document.getElementById('regUser').value);
+    const pass1 = document.getElementById('regPass').value;
+    const pass2 = document.getElementById('regPass2').value;
+
+    if(!username || username.length < 3){
+      registerError.textContent = "El usuario debe tener al menos 3 caracteres.";
+      return;
+    }
+    if(users[username]){
+      registerError.textContent = "Ese usuario ya existe, elige otro.";
+      return;
+    }
+    if(!pass1 || pass1.length < 4){
+      registerError.textContent = "La contraseña debe tener al menos 4 caracteres.";
+      return;
+    }
+    if(pass1 !== pass2){
+      registerError.textContent = "Las contraseñas no coinciden.";
+      return;
+    }
+    users[username] = { password: pass1, tasks: [], turno: null, horario: [] };
+    saveUsers();
+    registerError.textContent = "";
+    enterApp(username);
+    registerForm.reset();
+  });
+
+  logoutBtn.addEventListener('click', function(){
+    currentUser = null;
+    tasks = [];
+    activeCategory = "todas";
+    appRoot.classList.add('hidden');
+    turnoScreen.classList.add('hidden');
+    horarioScreen.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+  });
+
+  function enterApp(username){
+    currentUser = username;
+    tasks = users[username].tasks;
+    activeCategory = "todas";
+    currentUserLabel.textContent = username;
+    authScreen.classList.add('hidden');
+
+    if(!users[username].turno){
+      horarioReturnTo = "board";
+      turnoScreen.classList.remove('hidden');
+      return;
+    }
+    if(!users[username].horario || users[username].horario.length === 0){
+      horarioReturnTo = "board";
+      showHorarioScreen();
+      return;
+    }
+    appRoot.classList.remove('hidden');
+    switchView('tablero');
+    render();
+  }
+
+  // ---- Turno ----
+  const turnoOptions = document.querySelectorAll('.turno-card');
+  turnoOptions.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      users[currentUser].turno = btn.dataset.turno;
+      saveUsers();
+      turnoScreen.classList.add('hidden');
+      showHorarioScreen();
+    });
+  });
+
+  // ---- Horario (tabla semanal: filas = franjas horarias, columnas = días) ----
+  const horarioForm = document.getElementById('horarioForm');
+  const areaInicioInput = document.getElementById('areaInicioInput');
+  const areaFinInput = document.getElementById('areaFinInput');
+  const addRecreoBtn = document.getElementById('addRecreoBtn');
+  const horarioError = document.getElementById('horarioError');
+  const horarioTbody = document.getElementById('horarioTbody');
+  const horarioEmptyMsg = document.getElementById('horarioEmptyMsg');
+  const continueBoardBtn = document.getElementById('continueBoardBtn');
+  const backTurnoBtn = document.getElementById('backTurnoBtn');
+  const horarioRangeEl = document.getElementById('horarioRange');
+  const BLOQUE_MIN = 45; // duración estándar de cada hora escolar, en minutos
+
+  function sumarMinutos(hhmm, minutos){
+    const [h, m] = hhmm.split(':').map(Number);
+    const total = h * 60 + m + minutos;
+    const hh = Math.floor(((total % 1440) + 1440) % 1440 / 60);
+    const mm = ((total % 60) + 60) % 60;
+    return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0');
+  }
+
+  // Al escribir la hora de inicio, calculamos el fin automáticamente (bloque de 45 min).
+  areaInicioInput.addEventListener('change', function(){
+    if(areaInicioInput.value){
+      areaFinInput.value = sumarMinutos(areaInicioInput.value, BLOQUE_MIN);
+    }
+  });
+
+  function showHorarioScreen(){
+    authScreen.classList.add('hidden');
+    turnoScreen.classList.add('hidden');
+    appRoot.classList.add('hidden');
+    horarioScreen.classList.remove('hidden');
+    // Migra datos antiguos (sin campo "dias") a filas vacías por día, por si venían de una versión previa.
+    draftHorario = (users[currentUser].horario || []).map(b=>({
+      id: b.id,
+      inicio: b.inicio,
+      fin: b.fin,
+      tipo: b.tipo || "clase",
+      dias: b.dias ? {...b.dias} : { lunes:"", martes:"", miercoles:"", jueves:"", viernes:"" }
+    }));
+    const info = TURNOS[users[currentUser].turno];
+    horarioRangeEl.textContent = info ? `${info.label} · ${info.rango}` : "";
+    horarioError.textContent = "";
+    horarioForm.reset();
+    renderHorarioGrid();
+  }
+
+  function renderHorarioGrid(){
+    draftHorario.sort((a,b)=> a.inicio.localeCompare(b.inicio));
+    horarioTbody.innerHTML = "";
+    horarioEmptyMsg.classList.toggle('hidden', draftHorario.length > 0);
+
+    draftHorario.forEach(franja=>{
+      const tr = document.createElement('tr');
+      tr.dataset.id = franja.id;
+      if(franja.tipo === 'recreo') tr.classList.add('recreo-row');
+
+      const timeTd = document.createElement('td');
+      timeTd.className = 'h-time-cell';
+      timeTd.innerHTML = `
+        <input type="time" class="h-time-input" data-role="inicio" value="${franja.inicio}">
+        <span class="h-time-sep">–</span>
+        <input type="time" class="h-time-input" data-role="fin" value="${franja.fin}">
+      `;
+      tr.appendChild(timeTd);
+
+      if(franja.tipo === 'recreo'){
+        const recreoTd = document.createElement('td');
+        recreoTd.className = 'recreo-cell';
+        recreoTd.colSpan = 5;
+        recreoTd.textContent = 'RECREO';
+        tr.appendChild(recreoTd);
+      } else {
+        DIAS.forEach(dia=>{
+          const td = document.createElement('td');
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'h-cell-input';
+          input.dataset.day = dia.key;
+          input.maxLength = 28;
+          input.placeholder = '—';
+          input.value = franja.dias[dia.key] || '';
+          td.appendChild(input);
+          tr.appendChild(td);
+        });
+      }
+
+      const delTd = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'h-del';
+      delBtn.title = 'Eliminar fila';
+      delBtn.setAttribute('aria-label', 'Eliminar fila');
+      delBtn.textContent = '✕';
+      delTd.appendChild(delBtn);
+      tr.appendChild(delTd);
+
+      horarioTbody.appendChild(tr);
+    });
+
+    continueBoardBtn.disabled = draftHorario.length === 0;
+  }
+
+  // Delegación de eventos sobre el cuerpo de la tabla: horas, curso por día y borrar fila.
+  horarioTbody.addEventListener('change', function(e){
+    const timeInput = e.target.closest('.h-time-input');
+    if(!timeInput) return;
+    const tr = e.target.closest('tr');
+    const franja = draftHorario.find(f=>f.id===tr.dataset.id);
+    if(!franja) return;
+    franja[timeInput.dataset.role] = timeInput.value;
+    if(franja.inicio && franja.fin && franja.inicio >= franja.fin){
+      horarioError.textContent = "La hora de fin debe ser posterior a la de inicio.";
+    } else {
+      horarioError.textContent = "";
+    }
+    renderHorarioGrid();
+  });
+
+  horarioTbody.addEventListener('input', function(e){
+    const cellInput = e.target.closest('.h-cell-input');
+    if(!cellInput) return;
+    const tr = e.target.closest('tr');
+    const franja = draftHorario.find(f=>f.id===tr.dataset.id);
+    if(!franja) return;
+    franja.dias[cellInput.dataset.day] = cellInput.value;
+  });
+
+  horarioTbody.addEventListener('click', function(e){
+    const delBtn = e.target.closest('.h-del');
+    if(!delBtn) return;
+    const tr = e.target.closest('tr');
+    draftHorario = draftHorario.filter(x=>x.id!==tr.dataset.id);
+    renderHorarioGrid();
+  });
+
+  function addFranja(tipo){
+    const inicio = areaInicioInput.value;
+    const fin = areaFinInput.value;
+    if(!inicio || !fin){ horarioError.textContent = "Indica la hora de inicio y de fin."; return; }
+    if(inicio >= fin){ horarioError.textContent = "La hora de fin debe ser posterior a la de inicio."; return; }
+    horarioError.textContent = "";
+    draftHorario.push({
+      id: cryptoId(),
+      inicio, fin, tipo,
+      dias: { lunes:"", martes:"", miercoles:"", jueves:"", viernes:"" }
+    });
+    // Encadena el siguiente bloque: el próximo "Inicio" arranca donde terminó este.
+    areaInicioInput.value = fin;
+    areaFinInput.value = sumarMinutos(fin, BLOQUE_MIN);
+    renderHorarioGrid();
+  }
+
+  horarioForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    addFranja('clase');
+  });
+
+  addRecreoBtn.addEventListener('click', function(){
+    addFranja('recreo');
+  });
+
+  backTurnoBtn.addEventListener('click', function(){
+    horarioScreen.classList.add('hidden');
+    turnoScreen.classList.remove('hidden');
+  });
+
+  continueBoardBtn.addEventListener('click', function(){
+    if(draftHorario.length === 0) return;
+    users[currentUser].horario = draftHorario;
+    saveUsers();
+    horarioScreen.classList.add('hidden');
+    appRoot.classList.remove('hidden');
+    switchView(horarioReturnTo === "agenda" ? "agenda" : "tablero");
+    render();
+  });
+
+  // ---- Vista: Tablero / Agenda ----
+  const viewTabs = document.querySelectorAll('.view-tab');
+  const boardView = document.getElementById('boardView');
+  const agendaView = document.getElementById('agendaView');
+  const editHorarioBtn = document.getElementById('editHorarioBtn');
+
+  function switchView(view){
+    viewTabs.forEach(t=> t.classList.toggle('active', t.dataset.view === view));
+    boardView.classList.toggle('hidden', view !== 'tablero');
+    agendaView.classList.toggle('hidden', view !== 'agenda');
+    if(view === 'agenda') renderAgenda();
+  }
+  viewTabs.forEach(tab=>{
+    tab.addEventListener('click', ()=> switchView(tab.dataset.view));
+  });
+
+  editHorarioBtn.addEventListener('click', function(){
+    horarioReturnTo = "agenda";
+    appRoot.classList.add('hidden');
+    showHorarioScreen();
+  });
+
+  const form = document.getElementById('entryForm');
+  const titleInput = document.getElementById('titleInput');
+  const tipoInput = document.getElementById('tipoInput');
+  const categoryInput = document.getElementById('categoryInput');
+  const priorityInput = document.getElementById('priorityInput');
+  const dueInput = document.getElementById('dueInput');
+  const filtersBar = document.getElementById('filters');
+
+  function populateAreaSelect(){
+    const horario = (currentUser && users[currentUser] && users[currentUser].horario) || [];
+    const areaSet = new Set();
+    horario.filter(f=>f.tipo==='clase').forEach(f=>{
+      DIAS.forEach(dia=>{
+        const nombre = ((f.dias && f.dias[dia.key]) || "").trim();
+        if(nombre) areaSet.add(nombre);
+      });
+    });
+    const areas = Array.from(areaSet).sort();
+    const current = categoryInput.value;
+    categoryInput.innerHTML = "";
+    const optGeneral = document.createElement('option');
+    optGeneral.value = "General";
+    optGeneral.textContent = "General";
+    categoryInput.appendChild(optGeneral);
+    areas.forEach(a=>{
+      const opt = document.createElement('option');
+      opt.value = a;
+      opt.textContent = a;
+      categoryInput.appendChild(opt);
+    });
+    if(areas.includes(current)) categoryInput.value = current;
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    if(!title) return;
+    tasks.push({
+      id: cryptoId(),
+      title,
+      tipo: tipoInput.value,
+      category: categoryInput.value || "General",
+      priority: priorityInput.value,
+      due: dueInput.value,
+      status: "pendiente"
+    });
+    form.reset();
+    tipoInput.value = "tarea";
+    priorityInput.value = "media";
+    titleInput.focus();
+    render();
+  });
+
+  filtersBar.addEventListener('click', function(e){
+    const btn = e.target.closest('.chip');
+    if(!btn) return;
+    activeCategory = btn.dataset.cat;
+    render();
+  });
+
+  function renderFilters(){
+    const cats = Array.from(new Set(tasks.map(t=>t.category))).sort();
+    const existing = filtersBar.querySelectorAll('.chip');
+    existing.forEach((c,i)=>{ if(i>0) c.remove(); });
+    cats.forEach(cat=>{
+      const chip = document.createElement('button');
+      chip.className = 'chip' + (activeCategory===cat ? ' active':'');
+      chip.dataset.cat = cat;
+      chip.textContent = cat;
+      filtersBar.appendChild(chip);
+    });
+    filtersBar.querySelector('[data-cat="todas"]').classList.toggle('active', activeCategory==="todas");
+  }
+
+  function taskCard(t){
+    const card = document.createElement('div');
+    card.className = 'card' + (t.status==="hecho" ? ' done':'');
+    card.draggable = true;
+    card.dataset.id = t.id;
+
+    const overdue = isOverdue(t.due, t.status);
+    const tipo = t.tipo || "tarea";
+    const tipoLabels = { tarea: "📝 Tarea", exposicion: "🎤 Exposición", examen: "🧪 Examen" };
+
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="card-title">${escapeHtml(t.title)}</div>
+        <button class="del-btn" title="Eliminar" aria-label="Eliminar tarea">✕</button>
+      </div>
+      <div class="card-meta">
+        <span class="tipo-tag tipo-${tipo}">${tipoLabels[tipo]}</span>
+        <span class="tag"><span class="priority-dot priority-${t.priority}"></span> ${capitalize(t.priority)}</span>
+        <span class="tag">${escapeHtml(t.category)}</span>
+        ${t.due ? `<span class="due ${overdue?'overdue':''}">${overdue? '⚠ Venció el ':'Vence: '}${fmtDate(t.due)}</span>` : `<span class="due no-due">Sin fecha límite</span>`}
+      </div>
+      <div class="card-actions"></div>
+    `;
+
+    const actions = card.querySelector('.card-actions');
+    const order = ["pendiente","progreso","hecho"];
+    const labels = {pendiente:"← Pendiente", progreso:"⇄ En marcha", hecho:"Hecho ✓"};
+    order.forEach(st=>{
+      if(st===t.status) return;
+      const b = document.createElement('button');
+      b.className = 'move-btn';
+      b.textContent = labels[st];
+      b.addEventListener('click', ()=>{ t.status = st; mobileTab = st; render(); });
+      actions.appendChild(b);
+    });
+
+    card.querySelector('.del-btn').addEventListener('click', ()=>{
+      tasks = tasks.filter(x=>x.id!==t.id);
+      if(currentUser) users[currentUser].tasks = tasks;
+      render();
+    });
+
+    card.addEventListener('dragstart', ()=>{
+      draggedId = t.id;
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', ()=>{
+      card.classList.remove('dragging');
+      draggedId = null;
+    });
+
+    return card;
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+  function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+  const columnsEls = {
+    pendiente: document.getElementById('cardsPendiente'),
+    progreso: document.getElementById('cardsProgreso'),
+    hecho: document.getElementById('cardsHecho'),
+  };
+
+  Object.entries(columnsEls).forEach(([status, el])=>{
+    el.addEventListener('dragover', (e)=> e.preventDefault());
+    el.addEventListener('drop', (e)=>{
+      e.preventDefault();
+      const t = tasks.find(x=>x.id===draggedId);
+      if(t){ t.status = status; mobileTab = status; render(); }
+    });
+  });
+
+  const boardTabs = document.querySelectorAll('.board-tab');
+  boardTabs.forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      mobileTab = tab.dataset.status;
+      applyMobileTab();
+    });
+  });
+
+  function applyMobileTab(){
+    boardTabs.forEach(tab=>{
+      tab.classList.toggle('active', tab.dataset.status === mobileTab);
+    });
+    document.querySelectorAll('.column').forEach(col=>{
+      col.classList.toggle('mobile-active', col.dataset.status === mobileTab);
+    });
+  }
+
+  function render(){
+    populateAreaSelect();
+    renderFilters();
+
+    const visible = activeCategory==="todas" ? tasks : tasks.filter(t=>t.category===activeCategory);
+
+    ["pendiente","progreso","hecho"].forEach(status=>{
+      const el = columnsEls[status];
+      el.innerHTML = "";
+      const group = sortByPriority(visible.filter(t=>t.status===status));
+      document.getElementById('count'+capitalize(status)).textContent = group.length;
+      const tabCountEl = document.getElementById('tabCount'+capitalize(status));
+      if(tabCountEl) tabCountEl.textContent = group.length;
+      if(group.length===0){
+        const msg = document.createElement('div');
+        msg.className = 'empty-msg';
+        msg.textContent = 'Sin tareas aquí todavía.';
+        el.appendChild(msg);
+      } else {
+        group.forEach(t=> el.appendChild(taskCard(t)));
+      }
+    });
+
+    applyMobileTab();
+
+    const total = tasks.length;
+    const done = tasks.filter(t=>t.status==="hecho").length;
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statDone').textContent = done;
+    document.getElementById('statPending').textContent = total-done;
+    document.getElementById('progressFill').style.width = (total? Math.round(done/total*100):0) + "%";
+
+    if(!agendaView.classList.contains('hidden')) renderAgenda();
+    if(currentUser) saveUsers();
+  }
+
+  function renderAgenda(){
+    const info = TURNOS[users[currentUser].turno];
+    document.getElementById('agendaTurnoLabel').textContent = info ? `${info.label} (${info.rango})` : "";
+
+    const horario = (users[currentUser].horario || []).slice().sort((a,b)=> a.inicio.localeCompare(b.inicio));
+    const scheduleEl = document.getElementById('agendaSchedule');
+    scheduleEl.innerHTML = "";
+    if(horario.length === 0){
+      const msg = document.createElement('div');
+      msg.className = 'horario-empty';
+      msg.textContent = 'Todavía no configuraste tu horario.';
+      scheduleEl.appendChild(msg);
+    } else {
+      const hoyKey = DIA_INDEX_A_KEY[new Date().getDay()] || null;
+      const table = document.createElement('table');
+      table.className = 'horario-table read-only';
+
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      headRow.innerHTML = `<th class="h-col-time">Hora</th>` +
+        DIAS.map(d=> `<th${d.key===hoyKey?' class="today-col"':''}>${d.label}</th>`).join('');
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      horario.forEach(f=>{
+        const tr = document.createElement('tr');
+        if(f.tipo === 'recreo') tr.classList.add('recreo-row');
+        const timeCell = `<td class="h-time-static-cell"><span class="h-time-static">${fmtTime(f.inicio)} – ${fmtTime(f.fin)}</span></td>`;
+        let dayCells;
+        if(f.tipo === 'recreo'){
+          dayCells = `<td class="recreo-cell" colspan="5">RECREO</td>`;
+        } else {
+          dayCells = DIAS.map(d=>{
+            const nombre = (f.dias && f.dias[d.key]) || "";
+            const cls = 'h-cell-static' + (nombre ? '' : ' h-empty') + (d.key===hoyKey ? ' today-col' : '');
+            return `<td class="${cls}">${nombre ? escapeHtml(nombre) : '—'}</td>`;
+          }).join('');
+        }
+        tr.innerHTML = timeCell + dayCells;
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      scheduleEl.appendChild(table);
+    }
+
+    const groupsEl = document.getElementById('agendaGroups');
+    groupsEl.innerHTML = "";
+    const statusLabels = { pendiente: 'Pendiente', progreso: 'En marcha', hecho: 'Hecho' };
+    const tiposCfg = [
+      { key: 'tarea', label: 'Tareas', icon: '📝' },
+      { key: 'exposicion', label: 'Exposiciones', icon: '🎤' },
+      { key: 'examen', label: 'Exámenes', icon: '🧪' },
+    ];
+    tiposCfg.forEach(cfg=>{
+      const items = sortByPriority(tasks.filter(t=> (t.tipo || 'tarea') === cfg.key));
+      const group = document.createElement('div');
+      group.className = 'agenda-group';
+      group.innerHTML = `<h3>${cfg.icon} ${cfg.label} <span class="count-badge">${items.length}</span></h3>`;
+      if(items.length === 0){
+        const empty = document.createElement('div');
+        empty.className = 'empty-msg';
+        empty.textContent = 'Sin actividades aquí.';
+        group.appendChild(empty);
+      } else {
+        items.forEach(t=>{
+          const item = document.createElement('div');
+          item.className = `agenda-item p-${t.priority}`;
+          item.innerHTML = `
+            <span class="a-title">${escapeHtml(t.title)}</span>
+            <span class="a-meta">
+              <span class="status-badge st-${t.status}">${statusLabels[t.status]}</span>
+              <span>${escapeHtml(t.category)}</span>
+              ${t.due ? `<span class="due-badge ${isOverdue(t.due,t.status)?'overdue':''}">${isOverdue(t.due,t.status)?'⚠ Venció el ':'Vence: '}${fmtDate(t.due)}</span>` : `<span class="due-badge no-due">Sin fecha límite</span>`}
+            </span>
+          `;
+          group.appendChild(item);
+        });
+      }
+      groupsEl.appendChild(group);
+    });
+  }
+})();
+</script>
+</body>
+</html>
